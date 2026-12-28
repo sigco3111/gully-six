@@ -274,11 +274,11 @@ export class Ribbons {
     const n = this.n;
     for (let i = 0; i < n; i++) {
       const k = Math.min(i, pts.length - 1), p = pts[k], last = k >= pts.length - 1, q = last ? pts[Math.max(k - 1, 0)] : pts[k + 1], t = i / (n - 1);
-      const w = typeof width === 'function' ? width(t) : width, a = typeof alpha === 'function' ? alpha(t) : alpha;
+      const w = typeof width === 'function' ? width(t) : width, a = typeof alpha === 'function' ? alpha(t) : alpha, cc = typeof color === 'function' ? color(t) : color;
       for (let s = 0; s < 2; s++) {
         const v = (l * n + i) * 2 + s, j = v * 3, c = v * 4; this.pos[j] = p.x; this.pos[j + 1] = p.y; this.pos[j + 2] = p.z;
         if (last) { this.nxt[j] = 2 * p.x - q.x; this.nxt[j + 1] = 2 * p.y - q.y; this.nxt[j + 2] = 2 * p.z - q.z; } else { this.nxt[j] = q.x; this.nxt[j + 1] = q.y; this.nxt[j + 2] = q.z; }
-        this.col[c] = color.r; this.col[c + 1] = color.g; this.col[c + 2] = color.b; this.col[c + 3] = a; this.wid[v] = w;
+        this.col[c] = cc.r; this.col[c + 1] = cc.g; this.col[c + 2] = cc.b; this.col[c + 3] = a; this.wid[v] = w;
       }
     }
   }
