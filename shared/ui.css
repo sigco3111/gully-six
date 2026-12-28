@@ -260,7 +260,7 @@ html.hot .ui::after { opacity: 1; animation: edge 1.4s ease-in-out infinite; }
 }
 .go { gap: 16px; }
 .cta {
-  font-size: 27px; padding: 17px 46px 15px; border-radius: 16px; letter-spacing: .01em;
+  font-size: 27px; padding: 17px 46px 15px; border-radius: 16px; letter-spacing: -.015em;
   background: linear-gradient(178deg, #ffe98a 6%, var(--a) 46%, #ffab3c 100%);
   box-shadow: 0 6px 0 #a8341c, 0 16px 40px rgba(255, 120, 40, .38), 0 0 0 3px rgba(255, 255, 255, .12) inset;
   animation: ctaGlow 2.6s ease-in-out infinite;
