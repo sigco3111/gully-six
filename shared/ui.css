@@ -380,3 +380,24 @@ kbd { background: rgba(255, 255, 255, .14); border-radius: 7px; font-size: 13px;
   content: 'P 또는 ESC 로 계속'; margin-top: 16px; font: 600 12px/1 var(--num);
   letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .55);
 }
+
+/* ------------------------------------------------- short landscape: results fit */
+@media (max-height: 520px) and (orientation: landscape) {
+  .over { padding: 8px 10px; }
+  .card {
+    padding: 12px 22px 12px; border-radius: 18px;
+    max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .ov-k { font-size: 11px; letter-spacing: .16em; }
+  .card h2 { font-size: 28px; margin-top: 4px; }
+  .ov-s { margin-top: 2px; }
+  .ov-s b { font-size: 54px; padding-top: 2px; }
+  .ov-s span { font-size: 12px; padding-bottom: 5px; }
+  .ov-l { margin-top: 8px; }
+  .ov-l li { padding: 4px 0; font-size: 13px; }
+  .ov-l b { font-size: 19px; }
+  .ov-b { padding-top: 7px !important; font-size: 11px; }
+  .card .go { margin-top: 9px; }
+  .card .cta, .card .ghost { font-size: 17px; padding: 10px 20px 8px; }
+  .card .more { display: none; }
+}
