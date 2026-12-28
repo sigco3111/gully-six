@@ -1,12 +1,15 @@
 /* type: Baloo 2, Teko and Rozha One, all under the SIL Open Font License (see assets/fonts) */
 @font-face { font-family: "Baloo 2"; font-weight: 400 800; font-display: swap; src: url(../assets/fonts/baloo2-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "Baloo 2"; font-weight: 400 800; font-display: swap; src: url(../assets/fonts/baloo2-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09; }
+@font-face { font-family: "Noto Sans KR"; font-weight: 400; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-kr@5.0.18/files/noto-sans-kr-korean-400-normal.woff2) format("woff2"); unicode-range: U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF; }
+@font-face { font-family: "Noto Sans KR"; font-weight: 700; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-kr@5.0.18/files/noto-sans-kr-korean-700-normal.woff2) format("woff2"); unicode-range: U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF; }
+@font-face { font-family: "Noto Sans KR"; font-weight: 900; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-kr@5.0.18/files/noto-sans-kr-korean-900-normal.woff2) format("woff2"); unicode-range: U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF; }
 @font-face { font-family: "Teko"; font-weight: 300 700; font-display: swap; src: url(../assets/fonts/teko-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "Rozha One"; font-weight: 400; font-display: swap; src: url(../assets/fonts/rozha-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "Rozha One"; font-weight: 400; font-display: swap; src: url(../assets/fonts/rozha-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09; }
 
 /* Desi Arcade - made by Parikshit Khanna */
-:root { --a: #ffc83d; --b: #ff5a36; --ink: #1a0b1e; --disp: 'Baloo 2', system-ui, sans-serif; --num: 'Teko', 'Oswald', 'Arial Narrow', sans-serif; --body: 'Baloo 2', system-ui, 'Segoe UI', sans-serif; --pad: clamp(14px, 2.6vw, 34px); }
+:root { --a: #ffc83d; --b: #ff5a36; --ink: #1a0b1e; --disp: 'Baloo 2', 'Noto Sans KR', system-ui, sans-serif; --num: 'Teko', 'Noto Sans KR', 'Oswald', 'Arial Narrow', sans-serif; --body: 'Baloo 2', 'Noto Sans KR', system-ui, 'Segoe UI', sans-serif; --pad: clamp(14px, 2.6vw, 34px); }
 [data-game='patang'] { --a: #ffc94d; --b: #ff4f6d; --ink: #240a1c; --disp: 'Rozha One', 'Baloo 2', serif; }
 [data-game='tuktuk'] { --a: #ffe03a; --b: #ff2e88; --ink: #0b0a1f; }
 [data-game='gully'] { --a: #ffd22e; --b: #ff5b2e; --ink: #1c1030; }
@@ -362,7 +365,7 @@ kbd { background: rgba(255, 255, 255, .14); border-radius: 7px; font-size: 13px;
   gap: 4px;
 }
 .paused::before {
-  content: 'TAKE A BREATHER'; font: 700 13px/1 var(--num); letter-spacing: .22em; color: var(--a);
+  content: '잠깐 숨 고르기'; font: 700 13px/1 var(--num); letter-spacing: .22em; color: var(--a);
   opacity: .95; margin-bottom: 6px;
 }
 .paused h2 {
@@ -373,6 +376,6 @@ kbd { background: rgba(255, 255, 255, .14); border-radius: 7px; font-size: 13px;
 }
 .paused .cta { font-size: 24px; padding: 15px 40px 13px; }
 .paused::after {
-  content: 'P or Esc to resume'; margin-top: 16px; font: 600 12px/1 var(--num);
+  content: 'P 또는 ESC 로 계속'; margin-top: 16px; font: 600 12px/1 var(--num);
   letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .55);
 }
