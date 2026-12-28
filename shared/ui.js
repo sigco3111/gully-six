@@ -23,12 +23,12 @@ export class UI {
     this.root = el(`<div class="ui">
       <div class="hud" hidden></div><div class="pops" aria-live="polite"></div><div class="arrows"></div>
       <a class="wm" href="${REPO}" target="_blank" rel="noopener"><span>Made by</span><b>${AUTHOR}</b></a>
-      <nav class="tools"><a href="../" title="All games" aria-label="All games">${icon('home')}</a><button data-b="mute" title="Sound (M)" aria-label="Toggle sound">${icon('sound')}</button><button data-b="pause" title="Pause (P)" aria-label="Pause" hidden>${icon('pause')}</button></nav>
-      <section class="title"><p class="by">A ${AUTHOR} game</p><p class="hi" lang="hi">${o.hindi}</p><h1>${o.title}</h1><p class="tag">${o.tag}</p>
-        <div class="go"><button class="cta" data-b="start">Play</button><p class="best" ${this.best ? '' : 'hidden'}>Best <b>${fmt(this.best)}</b></p></div>
+      <nav class="tools"><a href="../" title="게임 목록" aria-label="게임 목록">${icon('home')}</a><button data-b="mute" title="소리 (M)" aria-label="소리 켜기/끄기">${icon('sound')}</button><button data-b="pause" title="일시정지 (P)" aria-label="일시정지" hidden>${icon('pause')}</button></nav>
+      <section class="title"><p class="by">${AUTHOR}의 게임</p><p class="hi" lang="hi">${o.hindi}</p><h1>${o.title}</h1><p class="tag">${o.tag}</p>
+        <div class="go"><button class="cta" data-b="start">시작</button><p class="best" ${this.best ? '' : 'hidden'}>최고 <b>${fmt(this.best)}</b></p></div>
         <ul class="keys">${keys}</ul><p class="touch">${o.touch}</p></section>
-      <section class="over" hidden><div class="card"><p class="ov-k"></p><h2></h2><p class="ov-s"><b>0</b><span></span></p><ul class="ov-l"></ul><p class="ov-b"></p><div class="go"><button class="cta" data-b="again">Play again</button><button class="ghost" data-b="share">Share score</button></div><a class="more" href="../">More games by ${AUTHOR}</a></div></section>
-      <section class="paused" hidden><h2>Paused</h2><button class="cta" data-b="resume">Resume</button></section></div>`);
+      <section class="over" hidden><div class="card"><p class="ov-k"></p><h2></h2><p class="ov-s"><b>0</b><span></span></p><ul class="ov-l"></ul><p class="ov-b"></p><div class="go"><button class="cta" data-b="again">다시 하기</button><button class="ghost" data-b="share">점수 공유</button></div><a class="more" href="../">${AUTHOR}의 다른 게임</a></div></section>
+      <section class="paused" hidden><h2>일시정지</h2><button class="cta" data-b="resume">계속하기</button></section></div>`);
     document.body.append(this.root); const $ = (s) => this.root.querySelector(s); this.$ = $; this.hud = $('.hud'); this.pops = $('.pops');
     const on = (b, f) => $(`[data-b=${b}]`).addEventListener('click', (e) => { e.currentTarget.blur(); f(); });
     const start = () => { if (this.state === 'play') return; o.audio?.unlock(); this.show('play'); o.audio?.play('start'); o.onStart(); };
@@ -55,12 +55,12 @@ export class UI {
   arrows(list) { const w = this.$('.arrows'); while (w.children.length < list.length) w.append(el('<i></i>')); [...w.children].forEach((n, i) => { const a = list[i]; n.hidden = !a; if (a) { n.style.transform = `translate(${a.x * innerWidth}px, ${a.y * innerHeight}px) rotate(${a.a}rad) scale(${a.s || 1})`; n.style.setProperty('--c', a.c); } }); }
   over({ kicker = '', head, score, unit = 'points', lines = [], share }) {
     const nb = score > this.best; if (nb) { this.best = score; if (!AUTO) store.set(this.key, score); } this.result = { score, share }; this.snap = this.o.engine.snapshot?.(); this.show('over');
-    this.$('.ov-k').textContent = kicker; this.$('.over h2').textContent = head; this.$('.ov-s span').textContent = unit; const num = this.$('.ov-s b'); this.$('.ov-l').replaceChildren(...lines.map(([k, v]) => { const li = el('<li><span></span><b></b></li>'); li.firstChild.textContent = k; li.lastChild.textContent = v; return li; })); this.$('.ov-b').textContent = nb ? 'New personal best!' : `Best ${fmt(this.best)}`; this.$('.ov-b').classList.toggle('nb', nb); this.$('.over .card').classList.toggle('pb', nb); this.$('.best').hidden = false; this.$('.best b').textContent = fmt(this.best);
+    this.$('.ov-k').textContent = kicker; this.$('.over h2').textContent = head; this.$('.ov-s span').textContent = unit; const num = this.$('.ov-s b'); this.$('.ov-l').replaceChildren(...lines.map(([k, v]) => { const li = el('<li><span></span><b></b></li>'); li.firstChild.textContent = k; li.lastChild.textContent = v; return li; })); this.$('.ov-b').textContent = nb ? '신기록!' : `Best ${fmt(this.best)}`; this.$('.ov-b').classList.toggle('nb', nb); this.$('.over .card').classList.toggle('pb', nb); this.$('.best').hidden = false; this.$('.best b').textContent = fmt(this.best);
     const t0 = performance.now(), roll = () => { const u = Math.min(1, (performance.now() - t0) / 900); num.textContent = fmt(score * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(roll); }; if (CAP) num.textContent = fmt(score); else roll(); this.o.engine.after(0.7, () => { this.ready = true; });
   }
   /** a 1080x1350 score card with the final frame, shared as an image when the device allows it */
   async share() {
-    const { score, share } = this.result, url = location.origin + location.pathname, text = `${share} Beat me:`; let file;
+    const { score, share } = this.result, url = location.origin + location.pathname, text = `${share} 이겨보세요:`; let file;
     try {
       await document.fonts.ready; const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d'); g.fillStyle = '#140a1f'; g.fillRect(0, 0, 1080, 1350);
       if (this.snap) { const s = Math.max(1080 / this.snap.width, 1350 / this.snap.height); g.drawImage(this.snap, (1080 - this.snap.width * s) / 2, (1350 - this.snap.height * s) / 2, this.snap.width * s, this.snap.height * s); }
