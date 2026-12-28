@@ -354,3 +354,25 @@ kbd { background: rgba(255, 255, 255, .14); border-radius: 7px; font-size: 13px;
 @media (prefers-reduced-motion: reduce) {
   .hud .score:has(> span.pb) > span:first-child, .ov-b.nb, .card.pb::after, .ov-b.nb::after, .card.pb .ov-s b { animation: none; }
 }
+
+/* ------------------------------------------------------------- pause pass */
+.paused {
+  background: radial-gradient(120% 120% at 50% 0%, rgba(52, 18, 40, .78), rgba(8, 4, 16, .88));
+  backdrop-filter: blur(7px) saturate(1.1);
+  gap: 4px;
+}
+.paused::before {
+  content: 'TAKE A BREATHER'; font: 700 13px/1 var(--num); letter-spacing: .22em; color: var(--a);
+  opacity: .95; margin-bottom: 6px;
+}
+.paused h2 {
+  background: linear-gradient(178deg, #fff8dc 8%, var(--a) 54%, #ff8a3c 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(120, 30, 0, .4)) drop-shadow(0 0 26px rgba(255, 170, 50, .35));
+  margin-bottom: 22px;
+}
+.paused .cta { font-size: 24px; padding: 15px 40px 13px; }
+.paused::after {
+  content: 'P or Esc to resume'; margin-top: 16px; font: 600 12px/1 var(--num);
+  letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .55);
+}
