@@ -1,37 +1,249 @@
-# GULLY SIX - unofficial visual upgrade
+# GULLY SIX — 골목 크리켓
 
-> **Unofficial fan project.** This is an independent, unofficial enhanced build of **GULLY SIX**, a
-> game by **Parikshit Khanna** (original: https://github.com/pkhanna123/desi-arcade). All rights to
-> the original game, its name and its branding remain with the original author. This repository is
-> not affiliated with or endorsed by him, and it will be made private on request.
+> **비공식 팬 프로젝트.** 이 저장소는 **파리크시트 칸나(Parikshit Khanna)** 가 만든 게임 **GULLY SIX**(원본: <https://github.com/pkhanna123/desi-arcade>)의 독립적인 비공식 개선판입니다. 게임의 이름, 브랜드와 원작 에셋에 대한 모든 권리는 원작자에게 있습니다. 원작자와 무관하며, 요청이 있으면 저장소를 비공개로 전환합니다.
 
-Street cricket in a Mumbai-style lane. Point at anything in the gully, tap as the ring closes, and
-hit it: windows, water tanks, matkas, the neighbour's TV dish.
+뭄바이 골목의 길거리 크리켓. 골목 안의 아무거나 조준하고, 타이밍 링이 좁혀지는 순간을 맞춰 휘두릅니다. 창문, 물탱크, 항아리, 옆집 TV 접시까지 전부 타깃입니다.
 
-**Play:** https://sigco3111.github.io/gully-six/
+**플레이:** <https://sigco3111.github.io/gully-six/>
 
-## What this build changes
+![타이틀 화면](docs/screenshots/01-title.jpg)
 
-Game rules, scoring and content are untouched. The work here is presentation:
+---
 
-- Golden-hour lighting pass over the whole lane
-- Plaster and grime materials on the lane walls, with a separate shader program per surface
-- Facade detail: balconies with railings, window frames and awnings, steps, planters, painted signs
-- Street props and a skyline of Mumbai bazaar blocks (CC BY 4.0 models, see CREDITS.md)
-- Cartoon kid cast for the bowler and fielders (CC0 models)
-- Preset looks: `?look=B` for the cooler evening grade
+## 목차
 
-## Run it locally
+- [게임 소개](#게임-소개)
+- [스크린샷](#스크린샷)
+- [조작](#조작)
+- [구현된 시스템 상세](#구현된-시스템-상세)
+- [이번 판에서 달라진 것](#이번-판에서-달라진-것)
+- [기술 상세](#기술-상세)
+- [로컬에서 실행](#로컬에서-실행)
+- [검증한 것과 확인하지 못한 것](#검증한-것과-확인하지-못한-것)
+- [라이선스와 크레딧](#라이선스와-크레딧)
 
-It is a static site with no build step. Any static file server works:
+---
 
+## 게임 소개
+
+한 오버(6구) 동안 최대한 많은 점수를 뽑는 짧은 아케이드 게임입니다. 투수가 던진 공이 배트에 닿는 순간의 타이밍으로 타구의 세기와 방향이 정해지고, 조준한 지점에 공이 맞으면 창문이 깨지고 항아리가 부서지고 물탱크가 터집니다. 3아웃이면 끝나고, 결과 화면에서 점수와 함께 등급이 나옵니다.
+
+- 한 판이 1~3분이라 계속 다시 하게 되는 구조입니다.
+- 점수는 창문·물탱크 같은 "부순 것"에서 나오므로, 세게 맞히는 것보다 **무엇을 맞히는지**가 중요합니다.
+- 오버가 올라갈수록 공이 빨라지고 골드 타겟이 새로 배치됩니다.
+
+## 스크린샷
+
+| 조준과 타이밍 링 | 투구 |
+| --- | --- |
+| ![조준](docs/screenshots/02-aim.jpg) | ![투구](docs/screenshots/03-ball.jpg) |
+
+골든아워 조명의 골목. 왼쪽 위가 점수·아웃·오버 HUD, 가운데 작은 원이 조준점, 투구 순간에 링이 좁혀집니다. 아래 왼쪽에 남은 골드 타겟 수와 구속(km/h)이 표시됩니다.
+
+## 조작
+
+| 입력 | 동작 |
+| --- | --- |
+| 마우스 이동 | 조준 |
+| 클릭 | 스윙 |
+| 방향키 / WASD | 키보드로 조준점 이동 |
+| 스페이스 | 스윙 |
+| P / Esc | 일시정지 |
+| M | 소리 켜기/끄기 |
+| 터치 | 링이 닫히는 순간 노린 지점을 탭 |
+
+## 구현된 시스템 상세
+
+아래 수치는 모두 `game.js`, `world.js`, `shared/*.js` 코드에서 읽은 값입니다.
+
+### 1. 한 판의 구조
+
+- 한 오버는 6구(`G.balls.length >= 6`이면 다음 오버), 3아웃이면 종료(`G.w >= 3`).
+- 오버가 바뀌면 골드 타겟 2개를 새로 뽑고, 항아리 7개를 원상 복구하고, 공 속도 상한을 올립니다.
+- 결과 화면 등급 문구: 200점 이상 "골목의 전설", 100점 이상 "센추리!", 50점 이상 "동네 영웅", 20점 이상 "제법인데?", 그 아래 "한 오버 더".
+
+### 2. 득점표
+
+| 상황 | 점수 | 코드 |
+| --- | --- | --- |
+| 창문 파손 | 5 | `smashWin()` → `award(5, ...)` |
+| 끝벽 맞고 튕김(포) | 4 | `onHit()` `end` → `award(4, ...)` |
+| 식스(골목 밖으로) | 6 | `six()` → `award(6, ...)` |
+| 항아리 파손 | 6 | `pot` → `award(6, ...)` |
+| 물탱크 파손 | 6 | `tank` → `award(6, ...)` |
+| 위성 접시 파손 | 6 | `dish` → `award(6, ...)` |
+| 골드 타겟 명중 | +10 | `goldAt()` → `award(n + 10, ...)` |
+| 필드에 떨어짐 | 1~3 | 낙하지점 거리(4m/13m/25m)에 따라 |
+| 연속 4점 이상 3회 | 모든 득점 2배 | `G.fire` (더블 런) |
+
+- 연속 4점 이상을 3번 이어가면 "불붙었다!"가 뜨고, 그 뒤로는 모든 득점이 2배가 됩니다. 4점 미만을 한 번 치면 연속 기록과 더블이 함께 꺼집니다.
+- 골드 타겟은 오버마다 2개. 창문·물탱크·접시·항아리 중에서 뽑고, 이미 뽑힌 것과 5m 이상 떨어지게 배치합니다.
+
+### 3. 투구
+
+- 투구 종류 5가지: 직구(pace), 요커(yorker), 바운서(bouncer), 스핀(spin), 슬로 볼(slow). 오버 1에서는 직구·슬로 볼만 나오고, 오버가 올라가면 요커·바운서·스핀이 섞입니다.
+- 최고 구속은 `min(26.5, 14.6 + 오버 × 1.35)` m/s이고, 종류별 배율(요커 1.04, 바운서 1.02, 스핀 0.74, 슬로 0.70)이 곱해집니다. HUD에 뜨는 km/h는 m/s × 3.6을 반올림한 값입니다(1오버 직구가 약 52~57km/h, 최고 구속 26.5m/s에서 95km/h).
+- 공의 비행은 두 구간으로 나눠 해석적으로 계산합니다. 손에서 바운스 지점까지는 포물선 + 좌우 스윙, 바운스 뒤에는 마찰과 옆으로 꺾이는 성분을 붙입니다(`path()`).
+- 타구는 별도로 120Hz 시뮬레이션(`flight()`)을 돌려 벽·창문·항아리·물탱크·접시·지면과의 충돌을 판정하고, 같은 함수를 최대 700스텝 미리 돌려 결과를 예측합니다(`foresee()`). 이 예측으로 카메라 컷(창문 직행, 하늘로, 따라가기)을 미리 고릅니다.
+
+### 4. 타이밍 판정
+
+스윙 시점과 링이 닫히는 시점의 오차로 네 단계를 나눕니다(터치는 판정 폭을 1.3배, 마우스는 1.1배로 나눈 값).
+
+| 판정 | 오차(초) | 타구 속도 | 화면 문구 |
+| --- | --- | --- | --- |
+| perfect | 0.042 미만 | 34 m/s | 완벽! |
+| good | 0.09 미만 | 28 m/s | 좋아 |
+| ok | 0.135 미만 | 19 m/s | 조금 빠름 / 조금 늦음 |
+| edge | 0.18 미만 | 5~8.5 m/s, 방향 랜덤 | 엣지! |
+| 그 외 | — | 스윙 실패 | — |
+
+- perfect는 히트스톱 0.07초 + 슬로모션 0.2배 + 화면 플래시 + 스파크 42개 + 진동이 함께 걸립니다.
+- ok 판정은 타구 방향에 오차가 붙고(최대 0.14rad), good도 골드 타겟이 아니면 약간 흔들립니다.
+
+### 5. 수비와 아웃
+
+- 아웃은 두 가지: 볼드(공이 스텀프 폭 0.2m 안, 높이 0.86m 아래로 통과)와 캐치.
+- 캐치는 야수 3명과 투수가 공에서 0.72m 안에 있고 공 높이가 0.25~2.05m일 때 판정합니다. 확률은 공이 느릴 때(14m/s 미만) 88%, 빠를 때 42%입니다.
+- 엣지로 맞으면 가장 가까운 야수가 공의 낙하지점으로 달려갑니다.
+- 캐치·볼드·담장 강타에는 전용 카메라 컷이 붙습니다(잡은 야수 점프 세리머니, 스텀프 붉은 섬광, 담장 강타 줌아웃).
+
+### 6. 기록과 공유
+
+- 최고 점수는 `localStorage`의 `da-best-gully`에 저장되고, 타이틀 화면과 결과 카드에 표시됩니다.
+- 최고 점수를 넘기면 "신기록!" 연출(금빛 플래시, 색종이, 함성)이 즉시 나옵니다.
+- "점수 공유"는 마지막 프레임을 배경으로 1080×1350 점수 카드를 만들어 이미지로 공유하고, 이미지 공유가 안 되는 환경에서는 텍스트 공유로 넘어갑니다.
+- 랭크는 0/20/50/100/200점에서 루키 → 골목 고수 → 동네 영웅 → 센추리 클럽 → 골목의 전설로 바뀝니다.
+
+## 이번 판에서 달라진 것
+
+게임 규칙, 점수, 문구의 원작 의도는 건드리지 않았습니다. 바뀐 것은 화면과 연출, 그리고 언어입니다.
+
+**비주얼**
+
+- 골든아워 조명을 기본 룩(A)으로 잡고, 태양 방향·안개·하늘·후처리 값을 프리셋 모듈(`shared/looks.js`)로 분리했습니다. `?look=B`로 블루아워 룩도 볼 수 있습니다.
+- 파사드에 회벽/때 재질을 입히고, 발코니 난간·창틀·차양·계단·화분·페인트 간판을 코드로 붙였습니다.
+- 골목 끝 스카이라인에 뭄바이 상가 블록 모델(Polyfork, CC BY 4.0)을 배치하고, 물탱크·바다파브 수레·자전거·배달 삼륜을 골목 소품으로 넣었습니다.
+- 배트를 잡은 타자와 야수, 발코니·계단 관중, 창가 아주머니를 성인 비율 모델로 교체했습니다(카탈로그 에셋). 뼈대는 코드가 직접 포즈를 잡습니다.
+- 연출: 담장 강타 + 카메라 컷, 유리 파편과 먼지, 궤적 그라데이션, 6타 금빛 섬광, 신기록 배지, 근처 관중 기립, 일시정지 화면 리스타일.
+
+**한국어**
+
+- 타이틀, HUD, 콜아웃, 토스트, 결과, 공유 문구, 탭 제목까지 화면 텍스트를 한국어로 바꿨습니다.
+- 한글 폰트는 Noto Sans KR(400/700/900)을 `shared/ui.css`에서 불러옵니다. 원작의 Baloo 2 / Teko / Rozha One은 숫자·영문·힌디 표기에 그대로 남겼습니다.
+- 원작 크레딧("PARIKSHIT KHANNA의 게임", "Made by PARIKSHIT KHANNA")과 배경 간판 장식은 원작 그대로 둡니다.
+
+**레이아웃**
+
+- 높이 520px 이하 가로 화면에서는 크레딧·태그라인·버튼 크기를 줄이고, 420px 이하에서는 힌디 부제를 숨기고 태그라인 폭을 좁힙니다.
+- 결과 카드는 낮은 가로 화면에서 여백·점수 크기·행 높이를 줄이고, 그래도 넘치면 카드 안에서 스크롤됩니다.
+- 태그라인에 `word-break: keep-all`을 적용해 한국어가 단어 중간에서 끊기지 않게 했습니다.
+
+## 기술 상세
+
+### 파일 구조
+
+| 파일 | 크기 | 역할 |
+| --- | --- | --- |
+| `index.html` | 1.7KB | 진입점. importmap으로 `three` 별칭을 `vendor/three.min.js`에 연결 |
+| `game.js` | 64KB | 게임 상태 머신, 투구·타격·득점·카메라·루프 |
+| `world.js` | 31KB | 골목(집·창문·간판·소품), 캐릭터 리그와 포즈 |
+| `vehicles.js` | 27KB | 도시 배경, 차량과 승객 |
+| `shared/kit.js` | 28KB | 수학 유틸, 절차적 지오메트리 빌더, 머티리얼, 리본, 파티클 |
+| `shared/engine.js` | 20KB | WebGL 렌더러, 후처리 체인, 게임 루프, 적응형 품질, 입력 |
+| `shared/city.js` | 28KB | 절차적 도시, 파사드 아틀라스, 하늘, 물 |
+| `shared/audio.js` | 24KB | Web Audio 신스 악기, 효과음, 곡 3개 |
+| `shared/ui.js` | 11KB | 타이틀·HUD·콜아웃·결과·공유 카드 |
+| `shared/ui.css` | 32KB | 전체 UI 스타일과 반응형 규칙 |
+| `shared/looks.js` | 2.3KB | 조명 룩 프리셋(A 골든아워 / B 블루아워) |
+| `vendor/three.min.js` | 760KB | three.js r188 (MIT) |
+| `vendor/GLTFLoader.js`, `utils/*` | 173KB | GLB 로더와 스키닝 복제 유틸 |
+
+빌드 도구도, 번들러도, npm 의존성도 없습니다. 정적 파일을 그대로 올리면 그게 배포본입니다.
+
+### 렌더링
+
+- three.js r188 + WebGL2. 앤티앨리어싱은 끄고(`antialias: false`) 4× MSAA 렌더 타깃으로 처리합니다.
+- 후처리 체인은 직접 작성한 셰이더 패스입니다: 밝기 추출 → 6단계 다운샘플 블룸 → 태양 방향 라이트 샤프트(12탭) → ACES 톤맵 → 채도/대비 → 비네트 → 그레인 → 색수차 → 속도 블러 → 플래시/페이드.
+- 톤맵을 직접 쓰기 때문에 `THREE.NoToneMapping`으로 두고, 씬은 HalfFloat 타깃에 그립니다.
+- 그림자는 PCF 2048², 태양 방향 고정. 카메라 컷이 일어나면 `engine.lens()`로 FOV를 함께 보간합니다.
+
+### 성능과 품질
+
+- 해상도 스케일 5단계(`1, 0.84, 0.7, 0.58, 0.48`). 프레임 시간이 20ms를 넘으면 자동으로 한두 단계 내리고, 그 값을 `localStorage`에 기억합니다.
+- 모바일(거친 포인터)은 픽셀 상한을 1.5M으로 낮추고 MSAA를 2×로 줄입니다.
+- 저품질 단계에서는 그림자를 한 프레임 걸러 갱신합니다.
+- 타격감은 시간 스케일로 만듭니다: 히트스톱(시간 0.03배로 정지), 슬로모션(0.2~0.6배), 트라우마 기반 카메라 셰이크, 플래시.
+
+### 절차적 생성
+
+- 모델·텍스처·오디오 파일이 원칙적으로 없습니다(이번 판에서 추가한 GLB 7개 제외). 벽, 창틀, 난간, 항아리, 스텀프, 배트까지 `Builder`(박스/실린더/라테/토러스를 모아 하나의 지오메트리로 굽는 도구)로 만듭니다.
+- 반복되는 것(창문 유리, 관중, 나무)은 `InstancedMesh`로 묶습니다.
+- 간판 글씨는 캔버스 텍스처로 그립니다. 폰트가 늦게 로드되면 간판만 다시 그립니다(`repaint()`).
+- 사운드는 전부 Web Audio로 합성합니다: Karplus-Strong 현(시타르·퉘비), 돌(dhol), 박수, 휘파람. 곡은 3개(부팔리 5음계 + 케르와 그루브, 방그라-신스웨이브, 박수·타블라)이고, 같은 악기로 오프라인 렌더해 트레일러 사운드도 만듭니다.
+
+### UI
+
+- UI는 DOM + CSS입니다. 캔버스 위에 얹고, 상태는 `title / play / over / paused` 네 가지(`shared/ui.js`의 `show()`).
+- HUD 갱신은 캐시를 두고 값이 바뀔 때만 DOM을 만집니다(`set`, `css`, `cls`).
+- 콜아웃은 화면 좌표에 붙어 떠오르고, 같은 자리에 겹치면 위로 밀어 올립니다.
+- 점수판·결과 카드·일시정지 화면 모두 CSS 애니메이션이고, `prefers-reduced-motion`이면 애니메이션을 끕니다.
+
+### 개발용 URL 파라미터
+
+원작에서 물려받은 기능으로, 이번 판에서도 그대로 씁니다.
+
+| 파라미터 | 효과 |
+| --- | --- |
+| `?look=B` | 블루아워 룩 |
+| `?auto` | 게임이 스스로 플레이 |
+| `?plan=win,six,gold` | 자동 플레이가 노릴 대상 순서 |
+| `?seed=7` | 난수 고정 |
+| `?over=3` | 시작 오버 지정 |
+| `?fire` | 더블 런 상태로 시작 |
+| `?cap` | 프레임 단위 캡처 모드. `window.__engine.skip(초)`로 게임 시간을 건너뛸 수 있음 |
+| `?hud=0` | HUD 없이 배경만 |
+
+## 로컬에서 실행
+
+빌드 단계가 없는 정적 사이트입니다. 저장소 루트에서 아무 정적 서버나 띄우면 됩니다.
+
+```bash
+node serve.mjs          # http://localhost:5173
+# 또는
+python3 -m http.server  # http://localhost:8000
 ```
-node serve.mjs          # then open http://localhost:5173
-```
 
-`python3 -m http.server` works too, as long as it serves from the repository root.
+`file://`로 열면 ES 모듈과 importmap이 막히므로 로컬 서버가 필요합니다.
 
-## Credits
+## 검증한 것과 확인하지 못한 것
 
-See [CREDITS.md](CREDITS.md). three.js (MIT), Baloo 2 / Teko / Rozha One fonts (SIL OFL),
-Polyfork models (CC BY 4.0), Kenney mini characters (CC0).
+**이번 라운드에서 직접 확인한 것**
+
+- 라이브 페이지(<https://sigco3111.github.io/gully-six/>)를 1280×720으로 열어 타이틀 → 시작 → 투구 → HUD 갱신까지 실제로 플레이했습니다. 위 스크린샷은 그때 화면입니다.
+- 한글 폰트가 적용된 타이틀, 크레딧 줄, 태그라인, 조작 안내가 모두 화면 안에 들어오는 것을 확인했습니다.
+- 투구 시 구속 표시(54km/h)와 타이밍 링, 골드 타겟 수 표시가 정상 동작하는 것을 확인했습니다.
+- 저장소 커밋본과 로컬 사본의 네 파일(game.js, shared/ui.js, shared/ui.css, index.html)이 바이트 단위로 일치하는 것을 확인했습니다.
+
+**앞선 라운드에서 확인된 것 (이번 라운드에서 다시 재현하지는 않음)**
+
+- 780×360 가로 화면에서 타이틀 크레딧·태그라인·버튼이 잘리지 않음.
+- 같은 화면에서 결과 카드 전체(점수·4개 행·신기록 배지·두 버튼)가 화면 안에 들어옴.
+- 390×844 세로 화면에서 HUD와 조작 안내가 겹치지 않음.
+
+**확인하지 못한 것**
+
+- 실제 휴대폰에서의 터치 조작감(판정 폭이 터치에서 1.3배로 넓어진다는 것만 코드로 확인).
+- 소리를 실제로 들어보는 검증(합성 코드 경로만 확인).
+- 사파리·파이어폭스에서의 WebGL2 동작.
+
+## 라이선스와 크레딧
+
+- **원작:** GULLY SIX — 게임 디자인, 코드, 규칙, 아트 디렉션: **Parikshit Khanna** (<https://github.com/pkhanna123/desi-arcade>). 이 저장소는 그 게임의 비공식 비주얼 업그레이드 + 한국어판입니다. 게임 이름·브랜드·원작 에셋의 권리는 원작자에게 있습니다.
+- 원작 저장소에는 라이선스 파일이 없습니다. 그래서 이 저장소는 **비공식 팬 프로젝트**로 공개하며, 원작자가 요청하면 즉시 비공개로 전환합니다.
+- **three.js** — MIT (<https://threejs.org>), `vendor/THREE-LICENSE.txt`.
+- **폰트** — Baloo 2, Teko, Rozha One: SIL Open Font License 1.1. Noto Sans KR: SIL Open Font License 1.1(CDN 로드).
+- **3D 모델** — Polyfork 모델 5종(bazaar, tank, vadapav, city-bicycle, delivery-tricycle): CC BY 4.0. Kenney Mini Characters: CC0.
+- 자세한 출처는 [CREDITS.md](CREDITS.md)에 정리했습니다.
+
+영문 README는 [README.en.md](README.en.md)에 있습니다.
