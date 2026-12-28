@@ -268,6 +268,7 @@ function wallSmash(p, v) {
   const dir = side ? -Math.sign(v.x) : 1;
   parts.burst(210, () => ({ x: qx + (Math.random() - 0.5) * 1.4, y: qy + (Math.random() - 0.5) * 1.1, z: qz + (Math.random() - 0.5) * 0.5, vx: dir * (0.5 + Math.random() * 3.4) + (Math.random() - 0.5) * 2.6, vy: 0.5 + Math.random() * 4.4, vz: (side ? 0 : 1) * (0.4 + Math.random() * 3.6) + (Math.random() - 0.5) * 2.2, size: 0.16 + Math.random() * 0.42, color: lin(Math.random() < 0.22 ? '#f5e8cd' : Math.random() < 0.5 ? '#c8623a' : '#a54f2e', 0.85 + Math.random() * 0.5), life: 1.1 + Math.random() * 1.2, type: 4, spin: (Math.random() - 0.5) * 17, grav: 12, floor: 0.04 }));
   dust(qx, qy, qz, 40, '#e8d6b8', 4.2);
+  parts.burst(34, () => ({ x: qx + (Math.random() - 0.5) * 1.2, y: qy + (Math.random() - 0.5) * 0.9, z: qz + (Math.random() - 0.5) * 0.5, vx: dir * (0.35 + Math.random() * 1.5) + (Math.random() - 0.5) * 1.2, vy: 0.55 + Math.random() * 1.9, vz: (Math.random() - 0.5) * 1.3, size: 0.28 + Math.random() * 0.45, size1: 1.05 + Math.random() * 0.95, color: lin(Math.random() < 0.5 ? '#cfc8c0' : '#a0988e', 0.95), alpha: 0.32, life: 1.5 + Math.random() * 1.2, type: 2, grav: -0.45 }));
   spark(a3.set(qx, qy, qz), 36, '#ffd9a0', 9, 0.62);
   say('crash'); engine.after(0.06, () => say('glass'));
   engine.shake(0.62); engine.flash('#ffdca6', 0.1); navigator.vibrate?.([24, 40, 90]);
@@ -393,7 +394,7 @@ function cameras(dt, rdt) {
   else if (G.shot === 'follow') { const e = G.fc.p, q = a3.set(clamp(e.x * 0.35, -1.5, 1.5), Math.max(e.y * 0.8 + 0.5, 2), Math.min(e.z + (por ? 11 : 9), 2)); b3.copy(w).lerp(e, G.st === 'dead' ? 1 : 0.5); if (e.y > 7) q.y = e.y + 1.3; kp = 3.6; kl = 8; }
   else { a3.set(por ? 0.42 : 0.72, por ? 2.75 : 2.35, por ? 5.3 : 4.3); b3.set(w.x * 0.35, clamp(w.y * 0.5 + 0.8, 1, 4), Math.min(w.z, -6)); }
   if (G.mode === 'title') { const t = engine.time; if (por) { a3.set(0.75 + Math.sin(t * 0.3) * 0.2, 1.75, 4.5); b3.set(-0.1, 0.35, -3); fov = 62; } else { a3.set(-2.35 + Math.sin(t * 0.27) * 0.16, 1.42 + Math.sin(t * 0.21) * 0.08, 3.1); b3.set(-1.05, 1.62, -8); fov = 46; } kp = kl = 3; }
-  if (SMASH.t > 0) { SMASH.t -= rdt; const q = SMASH.p, j = Math.sin(engine.time * 26) * 0.16 * (SMASH.t / SMASH.d); a3.set(clamp(q.x * 0.3 + j, -1.7, 1.7), clamp(q.y + 1.5 + j * 0.5, 2.3, 6.2), Math.min(q.z + 8.5, 2)); b3.copy(q); kp = 26; kl = 26; fov = 42; }
+  if (SMASH.t > 0) { SMASH.t -= rdt; const q = SMASH.p, u = SMASH.t / SMASH.d, j = Math.sin(engine.time * 26) * 0.16 * u; a3.set(clamp(q.x * 0.26 + j, -1.8, 1.8), clamp(q.y + 2.3 + j * 0.5, 2.6, 7.4), Math.min(q.z + 10.2 - u * 1.4, 2.4)); b3.set(q.x * 0.9, q.y + 1.15, q.z); kp = 26; kl = 26; fov = 44 + u * 2; }
   if (snap) { G.cut = 0; G.cam.copy(a3); G.look.copy(b3); engine.lens(fov); if (G.mode === 'play' && !G.fresh) { look.fade.value = Math.max(look.fade.value, 0.75); } } const k = 1 - Math.exp(-kp * rdt), l = 1 - Math.exp(-kl * rdt); G.cam.lerp(a3, k); G.look.lerp(b3, l); camera.position.copy(G.cam); camera.up.set(0, 1, 0); camera.lookAt(G.look); engine.lens(damp(camera.fov, fov, 5, rdt));
 }
 
