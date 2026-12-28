@@ -69,7 +69,7 @@ const lane = buildLane(scene, city), { wins, pots } = lane;
   });
 }
 
-const SMASH = { t: 0, d: 0.5, p: V3(), k: 'wall' };
+const SMASH = { t: 0, d: 0.62, p: V3(), k: 'wall' };
 const parts = new Particles(1100); scene.add(parts.mesh);
 const trail = new Ribbons(2, 26, { additive: true }); scene.add(trail.mesh);
 const Y = V3(0, 1, 0), a3 = V3(), b3 = V3(), c3 = V3(), m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), one = V3(1, 1, 1);
@@ -275,7 +275,7 @@ function wallSmash(p, v) {
   engine.shake(0.62); engine.flash('#ffdca6', 0.1); navigator.vibrate?.([24, 40, 90]);
   G.smashes = (G.smashes || 0) + 1; SMASH.p.set(qx, qy, qz); SMASH.k = 'wall'; SMASH.t = SMASH.d; G.cut = 1;
 }
-function six() { G.sixes++; G.cheerHold = 1.6; award(6, '6', B.p, false); const [t, s] = pickC(SIX, G.sixes); call(t, { cls: 'gold', sub: s }); say('cheer', { v: 0.85, d: 1.6 }); if (G.sixes % 2) say('dholroll', { n: 7 }); engine.slowmo(0.42, 0.55); confetti(a3.set(0, 6, -14), 40, 9); wallSmash(B.p, B.v); }
+function six() { G.sixes++; G.cheerHold = 1.6; award(6, '6', B.p, false); const [t, s] = pickC(SIX, G.sixes); call(t, { cls: 'gold', sub: s }); say('cheer', { v: 0.85, d: 1.6 }); if (G.sixes % 2) say('dholroll', { n: 7 }); engine.slowmo(0.42, 0.55); engine.flash('#ffcf5a', 0.1); look.ca.value = 0.035; confetti(a3.set(0, 6, -14), 40, 9); spark(B.p, 30, '#ffe0a0', 10, 0.5); parts.emit({ x: B.p.x, y: B.p.y, z: B.p.z, size: 0.5, size1: 4.4, color: lin('#ffd06a', 2.4), life: 0.3, type: 0 }); wallSmash(B.p, B.v); }
 function onHit(e) {
   const p = B.p, sp = B.v.length();
   if (e.k === 'bounce') { B.n++; if (sp > 2) { dust(p.x, 0.05, p.z, 5); say('bounce', { v: clamp(sp * 0.02, 0.08, 0.4) }); } } else if (e.k === 'wall') { B.wall++; dust(p.x, p.y, p.z, 9, '#fff0dc'); say('bounce', { v: 0.45 }); engine.shake(0.1); }
