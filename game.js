@@ -69,6 +69,7 @@ const lane = buildLane(scene, city), { wins, pots } = lane;
   });
 }
 
+const SMASH = { t: 0, d: 0.5, p: V3() };
 const parts = new Particles(1100); scene.add(parts.mesh);
 const trail = new Ribbons(2, 26, { additive: true }); scene.add(trail.mesh);
 const Y = V3(0, 1, 0), a3 = V3(), b3 = V3(), c3 = V3(), m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), one = V3(1, 1, 1);
@@ -197,14 +198,14 @@ function wallSmash(p, v) {
   if (side) { qx = Math.sign(v.x) * (HALF + 0.06); qz = clamp(p.z, END + 1.5, 2); }
   else { qz = END + 0.24; qx = clamp(p.x, -HALF - 1.3, HALF + 1.3); }
   const dir = side ? -Math.sign(v.x) : 1;
-  parts.burst(150, () => ({ x: qx + (Math.random() - 0.5) * 1.1, y: qy + (Math.random() - 0.5) * 1.1, z: qz + (Math.random() - 0.5) * 0.5, vx: dir * (0.5 + Math.random() * 3.4) + (Math.random() - 0.5) * 2.6, vy: 0.5 + Math.random() * 4.4, vz: (side ? 0 : 1) * (0.4 + Math.random() * 3.6) + (Math.random() - 0.5) * 2.2, size: 0.07 + Math.random() * 0.21, color: lin(Math.random() < 0.22 ? '#f5e8cd' : Math.random() < 0.5 ? '#c8623a' : '#a54f2e', 0.85 + Math.random() * 0.5), life: 1.1 + Math.random() * 1.2, type: 4, spin: (Math.random() - 0.5) * 17, grav: 12, floor: 0.04 }));
-  dust(qx, qy, qz, 26, '#e8d6b8', 2.9);
+  parts.burst(210, () => ({ x: qx + (Math.random() - 0.5) * 1.4, y: qy + (Math.random() - 0.5) * 1.1, z: qz + (Math.random() - 0.5) * 0.5, vx: dir * (0.5 + Math.random() * 3.4) + (Math.random() - 0.5) * 2.6, vy: 0.5 + Math.random() * 4.4, vz: (side ? 0 : 1) * (0.4 + Math.random() * 3.6) + (Math.random() - 0.5) * 2.2, size: 0.16 + Math.random() * 0.42, color: lin(Math.random() < 0.22 ? '#f5e8cd' : Math.random() < 0.5 ? '#c8623a' : '#a54f2e', 0.85 + Math.random() * 0.5), life: 1.1 + Math.random() * 1.2, type: 4, spin: (Math.random() - 0.5) * 17, grav: 12, floor: 0.04 }));
+  dust(qx, qy, qz, 40, '#e8d6b8', 4.2);
   spark(a3.set(qx, qy, qz), 36, '#ffd9a0', 9, 0.62);
   say('crash'); engine.after(0.06, () => say('glass'));
   engine.shake(0.62); engine.flash('#ffdca6', 0.1); navigator.vibrate?.([24, 40, 90]);
-  G.smashes = (G.smashes || 0) + 1;
+  G.smashes = (G.smashes || 0) + 1; SMASH.p.set(qx, qy, qz); SMASH.t = SMASH.d; G.cut = 1;
 }
-function six() { G.sixes++; award(6, '6', B.p, false); const [t, s] = pickC(SIX, G.sixes); call(t, { cls: 'gold', sub: s }); say('cheer', { v: 0.85, d: 1.6 }); if (G.sixes % 2) say('dholroll', { n: 7 }); engine.slowmo(0.42, 0.55); confetti(a3.set(0, 6, -14), 40, 9); }
+function six() { G.sixes++; award(6, '6', B.p, false); const [t, s] = pickC(SIX, G.sixes); call(t, { cls: 'gold', sub: s }); say('cheer', { v: 0.85, d: 1.6 }); if (G.sixes % 2) say('dholroll', { n: 7 }); engine.slowmo(0.42, 0.55); confetti(a3.set(0, 6, -14), 40, 9); wallSmash(B.p, B.v); }
 function onHit(e) {
   const p = B.p, sp = B.v.length();
   if (e.k === 'bounce') { B.n++; if (sp > 2) { dust(p.x, 0.05, p.z, 5); say('bounce', { v: clamp(sp * 0.02, 0.08, 0.4) }); } } else if (e.k === 'wall') { B.wall++; dust(p.x, p.y, p.z, 9, '#fff0dc'); say('bounce', { v: 0.45 }); engine.shake(0.1); }
@@ -323,6 +324,7 @@ function cameras(dt, rdt) {
   else if (G.shot === 'follow') { const e = G.fc.p, q = a3.set(clamp(e.x * 0.35, -1.5, 1.5), Math.max(e.y * 0.8 + 0.5, 2), Math.min(e.z + (por ? 11 : 9), 2)); b3.copy(w).lerp(e, G.st === 'dead' ? 1 : 0.5); if (e.y > 7) q.y = e.y + 1.3; kp = 3.6; kl = 8; }
   else { a3.set(por ? 0.42 : 0.72, por ? 2.75 : 2.35, por ? 5.3 : 4.3); b3.set(w.x * 0.35, clamp(w.y * 0.5 + 0.8, 1, 4), Math.min(w.z, -6)); }
   if (G.mode === 'title') { const t = engine.time; if (por) { a3.set(0.75 + Math.sin(t * 0.3) * 0.2, 1.75, 4.5); b3.set(-0.1, 0.35, -3); fov = 62; } else { a3.set(-2.35 + Math.sin(t * 0.27) * 0.16, 1.42 + Math.sin(t * 0.21) * 0.08, 3.1); b3.set(-1.05, 1.62, -8); fov = 46; } kp = kl = 3; }
+  if (SMASH.t > 0) { SMASH.t -= rdt; const q = SMASH.p, j = Math.sin(engine.time * 26) * 0.16 * (SMASH.t / SMASH.d); a3.set(clamp(q.x * 0.3 + j, -1.7, 1.7), clamp(q.y + 1.5 + j * 0.5, 2.3, 6.2), Math.min(q.z + 8.5, 2)); b3.copy(q); kp = 26; kl = 26; fov = 42; }
   if (snap) { G.cut = 0; G.cam.copy(a3); G.look.copy(b3); engine.lens(fov); if (G.mode === 'play' && !G.fresh) { look.fade.value = Math.max(look.fade.value, 0.75); } } const k = 1 - Math.exp(-kp * rdt), l = 1 - Math.exp(-kl * rdt); G.cam.lerp(a3, k); G.look.lerp(b3, l); camera.position.copy(G.cam); camera.up.set(0, 1, 0); camera.lookAt(G.look); engine.lens(damp(camera.fov, fov, 5, rdt));
 }
 
