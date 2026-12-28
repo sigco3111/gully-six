@@ -171,6 +171,178 @@ gl.load('./assets/models/human.glb', (g) => {
   geo.scale(s2, s2, s2);
   city.crowd.mesh.geometry = geo;
   const ic = city.crowd.mesh.instanceColor;
+// Made by Parikshit Khanna.
+import { THREE, U, V3, TAU, clamp, lerp, damp, smooth, rng, lin, Builder, Inst, std, Ribbons, Particles, canvasTex } from './shared/kit.js';
+import { Engine, Input, CAP, AUTO, param } from './shared/engine.js';
+import { AudioKit } from './shared/audio.js';
+import { UI, fonts, fmt } from './shared/ui.js';
+import { buildCity, skyDome } from './shared/city.js';
+import { LOOKS, applyLook } from './shared/looks.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { clone as cloneSkeleton } from './utils/SkeletonUtils.js';
+import { HALF, END, buildLane, jerseyTex, Crew, Kid, mixPose, IDLE, READY, HANDS_UP, HEAD_IN_HANDS, CATCHING } from './world.js';
+
+const R = rng(Number(param('seed', (Math.random() * 1e9) | 0)));
+const engine = new Engine({ fov: 50, near: 0.12, far: 2600 }), { scene, camera, look } = engine;
+const audio = new AudioKit('gully').attach(engine), input = new Input(engine.canvas);
+await fonts([['700 40px "Baloo 2"', 'गली सिक्स यहाँ क्रिकेट खेलना मना है पतंग चाय आम A10'], ['700 40px Teko', 'PARIKSHIT 25']]);
+
+/* ------------------------------------------------------------------- world */
+const sky = skyDome(); scene.add(sky.mesh);
+const sun = new THREE.DirectionalLight('#ffb877', 4.6), hemi = new THREE.HemisphereLight('#9ab6de', '#b07a4e', 1.55); scene.add(sun, sun.target, hemi);
+{
+  const L = LOOKS[param('look', 'A')] || LOOKS.A;
+  applyLook(L, { sun, hemi, sky, U, look });
+  const el = L.el, az = L.az; U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); sun.target.position.set(0, 0, -17); sun.position.copy(U.uSunDir.value).multiplyScalar(90).add(sun.target.position);
+  sun.castShadow = true; sun.shadow.mapSize.set(engine.shadowSize, engine.shadowSize); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 20, far: 150 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  for (const [z, col, k] of L.lamps || []) { const p = new THREE.PointLight(col, k, 11, 2); p.position.set(0, 2.7, z); scene.add(p); }
+}
+const city = buildCity(scene, { seed: 9, sky, palette: ['#4fa9d6', '#f2a64a', '#e8786a', '#f5d67c', '#7cc48c', '#c48ad8', '#fbe8c6', '#58c4b8', '#ef8f5e', '#8fb6ee', '#f4b9a0'], R: 430, detail: 215, crowd: 260, treeN: 170, maxH: 4, keep: (x, z, m) => !(Math.abs(x) < 13.5 + m && z > -43 - m && z < 16 + m) && Math.hypot(x - 118, z + 96) > 24 + m });
+city.root.traverse((o) => { o.castShadow = false; }); engine.before.push(() => city.cull.update(camera));
+const lane = buildLane(scene, city), { wins, pots } = lane;
+// --- asset pass: Polyfork GLB backdrop + lane props (CC BY 4.0, credits in CREDITS.md)
+{
+  const gl = new GLTFLoader(), box = new THREE.Box3(), sz = V3();
+  const put = (url, x, y, z, ry, fitH, col, onload) => gl.load(url, (g) => {
+    const m = g.scene; m.updateMatrixWorld(true); box.setFromObject(m); box.getSize(sz);
+    m.scale.setScalar(fitH / Math.max(sz.y, 1e-4)); m.position.set(x, y, z); m.rotation.y = ry;
+    m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (col) o.material.color.set(col); o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(m); onload?.(m);
+  });
+  // skyline behind the end wall, plus one block on each flank
+  put('./assets/models/bazaar.glb', -7.5, 0, -47, 0.12, 12.5, '#d9905c');
+  put('./assets/models/bazaar.glb', 7.2, 0, -49, -0.18, 13.5, '#c96f52');
+  put('./assets/models/bazaar.glb', -11.5, 0, -30, 0.42, 11.5, '#b8845f');
+  put('./assets/models/bazaar.glb', 11.0, 0, -22, -0.5, 12.0, '#cf8a55');
+  // rooftop tank, cart and bicycle in the lane
+  put('./assets/models/tank.glb', 4.35, 8.15, -13.2, 0.3, 1.8, '#2b2f36');
+  put('./assets/models/tank.glb', -4.4, 6.9, -26.5, -0.2, 1.7, '#3a3f46');
+  put('./assets/models/vadapav.glb', 2.55, 0, -8.6, -1.35, 1.55, null);
+  put('./assets/models/city-bicycle.glb', -2.95, 0, -15.8, 0.35, 1.05, null);
+  put('./assets/models/delivery-tricycle.glb', 2.95, 0, -23.5, -1.45, 1.45, null);
+  // Kenney Mini Characters (CC0) - chibi kids, separate limb nodes so poses stay code-driven
+  gl.load('./assets/models/human.glb', (g) => {
+    const src = g.scene, bb = new THREE.Box3().setFromObject(src), hh = Math.max(bb.max.y - bb.min.y, 1e-3);
+    [bowler, ...squad].forEach((k) => {
+      const c = cloneSkeleton(src); c.scale.setScalar((1.72 / hh) * (k.s || 1));
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        o.material = o.material.clone();
+        if (/vest|t-shirt|shirt/i.test(o.name)) o.material.color.copy(k.cA);
+        else if (/short/i.test(o.name)) o.material.color.copy(k.cB);
+      });
+      scene.add(c);
+      const mx = new THREE.AnimationMixer(c);
+      const acts = g.animations.map((a) => mx.clipAction(a));
+      acts[0]?.play();
+      k.glb = c; k.mixer = mx; k.acts = acts; k.act = 0;
+    });
+  });
+}
+
+const SMASH = { t: 0, d: 0.62, p: V3(), k: 'wall' };
+const parts = new Particles(1100); scene.add(parts.mesh);
+const trail = new Ribbons(2, 26, { additive: true }); scene.add(trail.mesh);
+const Y = V3(0, 1, 0), a3 = V3(), b3 = V3(), c3 = V3(), m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), one = V3(1, 1, 1);
+
+/* ----------------------------------------------------------------- players */
+const crew = new Crew(scene, 11);
+const hero = new Kid({ shirt: '#1d57d8', shorts: '#12275c', skin: '#a8693f', cap: '#1d57d8', s: 0.98 }), bowler = new Kid({ shirt: '#e23b34', shorts: '#22222c', skin: '#8d5533', cap: '#fff2d8', s: 0.96 });
+const squad = [new Kid({ shirt: '#ffb921', shorts: '#2b3d7a', skin: '#b87a4c', s: 0.9 }), new Kid({ shirt: '#1ea58c', shorts: '#3a2a22', skin: '#94592f', cap: '#e23b34', s: 0.94 }), new Kid({ shirt: '#8a4be0', shorts: '#1f1f28', skin: '#a5683f', s: 0.86 })], SPOT = [[-1.9, -10.6], [1.85, -18.6], [-1.6, -27.5]];
+const aunty = new Kid({ shirt: '#e0246a', shorts: '#e0246a', skin: '#b0724c', s: 1.02 }), sitters = [new Kid({ shirt: '#f4ead6', shorts: '#e8dcc4', skin: '#8d5533', s: 1 }), new Kid({ shirt: '#2fb3a4', shorts: '#3c3c4a', skin: '#a8693f', cap: '#ffb921', s: 0.8 })];
+const SIT = [0, 0.52, 0, 0, -0.08, 0, 0, 0.05, -0.2, 0.62, -0.34, 0.2, 0.62, -0.34, -0.13, 0, -0.42, 0.13, 0, -0.42, 0]; sitters.forEach((k, i) => { k.pos.set(-2.75, 0, -13 - i * 0.75); k.yaw = -1.5; });
+
+// the hero's shirt says whose game this is
+const jersey = new THREE.Mesh(new THREE.CylinderGeometry(0.216, 0.186, 0.4, 14, 1, true, -0.95, 1.9), std({ map: jerseyTex('PARIKSHIT', '25'), transparent: true, side: THREE.DoubleSide, roughness: 0.7 }, { key: 'poster' })); jersey.matrixAutoUpdate = false; jersey.frustumCulled = false; scene.add(jersey); const jOff = new THREE.Matrix4().compose(V3(0, 0.31, 0.004), new THREE.Quaternion(), V3(1.08, 1, 0.84));
+const prop = std({ vertexColors: true, roughness: 0.62 }, { glow: true, key: 'prop' });
+const bat = new THREE.Mesh(new Builder().cyl(0.019, 0.019, 0.28, '#1b1b24', 0, -0.05, 0, { n: 10 }).cyl(0.025, 0.025, 0.04, '#e23b34', 0, 0.08, 0, { n: 10 }).rbox(0.118, 0.52, 0.04, 0.014, '#efcb90', 0, -0.45, 0.004).box(0.104, 0.17, 0.004, '#e23b34', 0, -0.36, -0.0185).box(0.104, 0.028, 0.0046, '#ffd22e', 0, -0.47, -0.0185).box(0.026, 0.46, 0.02, '#d9b074', 0, -0.46, 0.028).geometry(), prop); bat.castShadow = true; bat.matrixAutoUpdate = false; bat.frustumCulled = false; scene.add(bat);
+// hero body: adult model from the catalog, bat still driven by the GRIP/SWING curves
+const hS = V3(), hq = new THREE.Quaternion();
+const HQ = {
+  ra: new THREE.Quaternion(-0.0611, 0.0004, 0.5098, 0.8581),
+  rf: new THREE.Quaternion(0.1164, -0.975, 0.1217, -0.1447),
+  la: new THREE.Quaternion(0.1559, 0.0623, 0.9648, -0.2024),
+  lf: new THREE.Quaternion(0.3874, -0.2925, -0.3493, 0.8015),
+};
+{
+  const gl = new GLTFLoader();
+  gl.load('./assets/models/human.glb', (g) => {
+    const src = g.scene, bb = new THREE.Box3().setFromObject(src), hh = Math.max(bb.max.y - bb.min.y, 1e-3);
+    const c = cloneSkeleton(src); c.scale.setScalar(1.74 / hh);
+    c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const B = {};
+    c.traverse((o) => { if (o.isBone) B[o.name] = o; });
+    scene.add(c);
+    let mx = null;
+    if (g.animations.length) { mx = new THREE.AnimationMixer(c); mx.clipAction(g.animations[0]).play(); mx.update(0.4); }
+    hero.glb = c; hero.bones = B; hero.mixer = mx; jersey.visible = false;
+  });
+
+  // spectators (two sitters on the step, the aunty in the window) use the adult pack figure too;
+  // the pack has no sit clip, so the seated pair gets the idle pose and a hand-set leg bend.
+  const SPECT = [];
+  gl.load('./assets/models/human.glb', (g) => {
+    const src = g.scene, bb0 = new THREE.Box3().setFromObject(src), hh = Math.max(bb0.max.y - bb0.min.y, 1e-3);
+    const mk = (k, sit) => {
+      const c = cloneSkeleton(src), s2 = (k.s || 1) * 1.72 / hh;
+      c.scale.setScalar(s2);
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone();
+        if (/vest|t-shirt|shirt/i.test(o.name)) o.material.color.copy(k.cA);
+        else if (/short/i.test(o.name)) o.material.color.copy(k.cB);
+      });
+      const B = {}; c.traverse((o) => { if (o.isBone) B[o.name] = o; });
+      let mx = null;
+      if (g.animations.length) { mx = new THREE.AnimationMixer(c); mx.clipAction(g.animations[0]).play(); mx.update(0.45); }
+      if (sit) {
+        if (mx) mx.timeScale = 0;                       // frozen idle frame: natural arms, still legs
+        for (const n of ['LeftUpLeg', 'RightUpLeg']) if (B[n]) B[n].rotation.x = -Math.PI / 2;
+        for (const n of ['LeftLeg', 'RightLeg']) if (B[n]) B[n].rotation.x = Math.PI / 2;
+        for (const n of ['LeftFoot', 'RightFoot']) if (B[n]) B[n].rotation.x = 0.06;
+      }
+      c.position.set(k.pos.x, 0, k.pos.z); c.rotation.y = k.yaw;
+      c.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(c), y0 = -bb.min.y;
+      c.position.y = y0;
+      scene.add(c);
+      k.glb = c; k.bones = B; k.mixer = mx; k.y0 = y0; k.ch = 0;
+      SPECT.push(k);
+    };
+    sitters.forEach((k) => mk(k, true));
+    mk(aunty, false);
+    aunty.glb.visible = false;
+  });
+
+// ---- crowd: bake the adult figure into one static geometry for the balcony InstancedMesh
+gl.load('./assets/models/human.glb', (g) => {
+  const src = g.scene; src.updateMatrixWorld(true);
+  const pos = [], nrm = [], col = [], v = new THREE.Vector3(), n3 = new THREE.Vector3(), nm = new THREE.Matrix3();
+  src.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const gg = o.geometry, P = gg.attributes.position, N = gg.attributes.normal, C = gg.attributes.color;
+    if (!P || !N) return;
+    nm.getNormalMatrix(o.matrixWorld);
+    const idx = gg.index ? gg.index.array : null, n = idx ? idx.length : P.count;
+    for (let i = 0; i < n; i++) {
+      const k = idx ? idx[i] : i;
+      v.fromBufferAttribute(P, k).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z);
+      n3.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); nrm.push(n3.x, n3.y, n3.z);
+      if (C) col.push(C.getX(k), C.getY(k), C.getZ(k)); else col.push(1, 1, 1);
+    }
+  });
+  if (!pos.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, s2 = 1.75 / Math.max(bb.max.y - bb.min.y, 1e-3);
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+  geo.scale(s2, s2, s2);
+  city.crowd.mesh.geometry = geo;
+  const ic = city.crowd.mesh.instanceColor;
   if (ic) { for (let i = 0; i < ic.array.length; i++) ic.array[i] = 1 - (1 - ic.array[i]) * 0.45; ic.needsUpdate = true; }
 });
 }
@@ -190,7 +362,7 @@ const ring = overlay(`varying vec2 p; uniform float r, k, a, q; float li(float d
 const cross = overlay(`varying vec2 p; uniform float a, g; void main(){ float d = length(p), e = fwidth(d) + .004; float o = smoothstep(.09 + e, .09, abs(d - .72)) + smoothstep(.15 + e, .15, d); float al = o * a; if (al < .004) discard; gl_FragColor = vec4(mix(vec3(1.5), vec3(2.6, 1.7, .2), g), al); }`, { a: { value: 0.9 }, g: { value: 0 } });
 
 /* ------------------------------------------------------------------- state */
-const GR = 10.5, CZ = -0.72, BX = 0.44, LEAD = 0.06, RUN = 1.1, NAMES = { yorker: 'Yorker', bouncer: 'Bouncer', spin: 'Spin', slow: 'Slower ball', pace: '' };
+const GR = 10.5, CZ = -0.72, BX = 0.44, LEAD = 0.06, RUN = 1.1, NAMES = { yorker: '요커', bouncer: '바운서', spin: '스핀', slow: '슬로 볼', pace: '' };
 const G = { mode: 'title', st: 'idle', t: 0, wait: 0, runs: 0, w: 0, balls: [], over: 1, faced: 0, streak: 0, fire: false, sixes: 0, broke: 0, gold: 0, targets: [], cheer: 0, cheerHold: 0, pb: false, mood: null, cam: V3(0, 2, 6), look: V3(0, 1, -10), shot: 'bat', cut: 0, plan: null, hint: 0, tipped: 0 };
 const me = { x: -BX, t: -1, tc: 0.1, s: 0, hit: null, toe: V3(0, 1, 0), grip: V3(), tip: [], C: V3(0.44, 0.7, -0.6) }, ball = { p: V3(0, -5, 0), on: false }, B = { p: ball.p, v: V3(), t: 0, n: 0 }, kaim = { x: 0, y: 0.35, on: false };
 const D = { t: 0, P0: V3(), v0: V3(), P1: V3(), v1: V3(), C: V3() }, live = () => G.mode === 'play', say = (n, o) => { if (live()) audio.play(n, o); };
@@ -292,7 +464,7 @@ function wicket(kind) {
 }
 function newTargets() { const pool = wins.filter((w) => seen(w) && w.z > -26 && w.z < -7 && w.up).map(winT), out = []; if (R() < 0.5) out.push(R() < 0.5 ? tankT() : dishT()); else if (R() < 0.6) { const p = pots.filter((q) => !q.broken); if (p.length) out.push(potT(R.pick(p))); } while (out.length < 2 && pool.length) { const w = pool.splice(Math.floor(R() * pool.length), 1)[0]; if (out.every((o) => o.p.distanceTo(w.p) > 5)) out.push(w); } G.targets = out.map((t) => ({ t, done: false })); }
 function nextBall() {
-  if (G.mode === 'over') return; if (live() && G.balls.length >= 6) { G.over++; G.balls = []; newTargets(); lane.setPots(); say('dholroll', { n: 6 }); ui.pop(`OVER ${G.over}`, { cls: 'gold', sub: G.over === 2 ? 'Quicker now, and he has a yorker' : 'Faster. New gold targets.' }); }
+  if (G.mode === 'over') return; if (live() && G.balls.length >= 6) { G.over++; G.balls = []; newTargets(); lane.setPots(); say('dholroll', { n: 6 }); ui.pop(`오버 ${G.over}`, { cls: 'gold', sub: G.over === 2 ? '더 빨라진다. 요커가 온다' : '더 빨라졌다. 새 골드 타겟' }); }
   G.st = 'idle'; G.t = 0; G.mood = null; G.shot = 'bat'; G.cut = 1; me.t = -1; me.s = 0; me.hit = null; ball.on = false; B.gone = false; B.done = false; me.tip.length = 0; setStumps(); squad.forEach((k, i) => { k.pos.set(SPOT[i][0], 0, SPOT[i][1]); k.goal = null; k.yaw = Math.PI; }); bowler.goal = null; aunty.on = false; G.leak = 0; trail.hide(0); trail.hide(1);
 }
 
@@ -380,11 +552,11 @@ function caught() { for (const k of [...squad, bowler]) { const d = Math.hypot(B
 /* ------------------------------------------------------------- game on, over */
 function begin() {
   Object.assign(G, { mode: 'play', runs: 0, w: 0, balls: [], over: Number(param('over', 1)), faced: 0, streak: 0, fire: false, sixes: 0, broke: 0, gold: 0, cheer: 0, cheerHold: 0, pb: false, hint: 0, leak: 0 }); sc = 0; if (param('fire')) { G.fire = true; G.streak = 3; } wins.forEach((w) => { w.broken = false; }); pots.forEach((p) => { p.broken = false; }); lane.panes(); lane.setPots(); parts.clear(); newTargets(); audio.music(true, 1);
-  ui.setHud(`<div class="score"><span data-k="score">0</span><small>/<span data-k="w">0</span></small></div><div class="rank" data-k="rank">Rookie</div><div class="lbl">Over <b data-k="over">1</b></div><div class="balls" data-k="balls"></div><div class="streak"><i data-k="sbar"></i></div><div class="combo" data-k="fire"></div><div class="foot"><span class="lbl" data-k="gold"></span><span class="lbl" data-k="sp"></span></div>`); nextBall(); G.t = -0.7; ui.pop('PLAY!', { cls: 'gold', sub: 'Gold rings are worth +10' }); say('cheer', { v: 0.4 });
+  ui.setHud(`<div class="score"><span data-k="score">0</span><small>/<span data-k="w">0</span></small></div><div class="rank" data-k="rank">루키</div><div class="lbl">오버 <b data-k="over">1</b></div><div class="balls" data-k="balls"></div><div class="streak"><i data-k="sbar"></i></div><div class="combo" data-k="fire"></div><div class="foot"><span class="lbl" data-k="gold"></span><span class="lbl" data-k="sp"></span></div>`); nextBall(); G.t = -0.7; ui.pop('시작!', { cls: 'gold', sub: '골드 링은 +10점' }); say('cheer', { v: 0.4 });
 }
-function end() { if (!live()) return; G.mode = 'over'; audio.music(true, 0); audio.play('dholroll', { n: 8 }); const o = G.over - 1 + (G.balls.length >= 6 ? 1 : 0), b = G.balls.length % 6; ui.over({ kicker: 'All out', head: G.runs >= 200 ? 'Legend of the lane' : G.runs >= 100 ? 'Century!' : G.runs >= 50 ? 'Mohalla hero' : G.runs >= 20 ? 'Solid knock' : 'One more over', score: G.runs, unit: 'runs', lines: [['Sixes', G.sixes], ['Windows broken', G.broke], ['Gold targets', G.gold], ['Overs faced', `${o}.${b}`]], share: `I smashed ${fmt(G.runs)} runs, ${G.sixes} sixes and ${G.broke} windows in GULLY SIX, a 3D street-cricket game by Parikshit Khanna.` }); }
-const RANKS = [[0, 'Rookie'], [20, 'Gully pro'], [50, 'Mohalla hero'], [100, 'Century club'], [200, 'Legend of the lane']];
-let shown = ''; function hud() { ui.set('score', fmt(G.runs)); ui.cls('score', 'pb', !!G.pb); ui.set('w', String(G.w)); ui.set('over', String(G.over)); ui.set('fire', G.fire ? 'DOUBLE RUNS' : G.streak === 2 ? 'One more for double' : ''); let rk = RANKS[0][1]; for (const [n, t] of RANKS) if (G.runs >= n) rk = t; ui.set('rank', rk); ui.css('sbar', '--v', String(Math.max(0, Math.min(1, G.streak / 3)))); ui.css('sbar', 'width', `${Math.max(0, Math.min(1, G.streak / 3)) * 100}%`); document.documentElement.classList.toggle('hot', !!G.fire); const s = G.balls.map((b) => b.join('')).join() + G.over; if (s !== shown || !ui.hud.querySelector('.balls').children.length) { shown = s; ui.hud.querySelector('.balls').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${G.balls[i]?.[1] || ''}">${G.balls[i]?.[0] || ''}</i>`).join(''); } const n = G.targets.filter((g) => !g.done).length; ui.set('gold', n ? `Gold targets left: ${n}` : 'Both gold targets hit'); }
+function end() { if (!live()) return; G.mode = 'over'; audio.music(true, 0); audio.play('dholroll', { n: 8 }); const o = G.over - 1 + (G.balls.length >= 6 ? 1 : 0), b = G.balls.length % 6; ui.over({ kicker: '아웃', head: G.runs >= 200 ? '골목의 전설' : G.runs >= 100 ? '센추리!' : G.runs >= 50 ? '동네 영웅' : G.runs >= 20 ? '제법인데?' : '한 오버 더', score: G.runs, unit: 'runs', lines: [['식스', G.sixes], ['깨진 창문', G.broke], ['골드 타겟', G.gold], ['상대한 오버', `${o}.${b}`]], share: `I smashed ${fmt(G.runs)} runs, ${G.sixes} sixes and ${G.broke} windows in GULLY SIX, a 3D street-cricket game by Parikshit Khanna.` }); }
+const RANKS = [[0, '루키'], [20, '골목 고수'], [50, '동네 영웅'], [100, '센추리 클럽'], [200, '골목의 전설']];
+let shown = ''; function hud() { ui.set('score', fmt(G.runs)); ui.cls('score', 'pb', !!G.pb); ui.set('w', String(G.w)); ui.set('over', String(G.over)); ui.set('fire', G.fire ? '더블 런' : G.streak === 2 ? '한 번만 더 맞히면 더블' : ''); let rk = RANKS[0][1]; for (const [n, t] of RANKS) if (G.runs >= n) rk = t; ui.set('rank', rk); ui.css('sbar', '--v', String(Math.max(0, Math.min(1, G.streak / 3)))); ui.css('sbar', 'width', `${Math.max(0, Math.min(1, G.streak / 3)) * 100}%`); document.documentElement.classList.toggle('hot', !!G.fire); const s = G.balls.map((b) => b.join('')).join() + G.over; if (s !== shown || !ui.hud.querySelector('.balls').children.length) { shown = s; ui.hud.querySelector('.balls').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${G.balls[i]?.[1] || ''}">${G.balls[i]?.[0] || ''}</i>`).join(''); } const n = G.targets.filter((g) => !g.done).length; ui.set('gold', n ? `남은 골드 타겟: ${n}` : '골드 타겟 모두 명중'); }
 
 /* ------------------------------------------------------------------ camera */
 function cameras(dt, rdt) {
@@ -401,7 +573,7 @@ function cameras(dt, rdt) {
 }
 
 /* -------------------------------------------------------------------- loop */
-const ui = new UI({ slug: 'gully', title: 'GULLY <br>SIX', hindi: 'गली सिक्स', tag: 'One lane, one tape ball, every window in range. Time it right, pick your spot, and look innocent when aunty comes out.', keys: [['Mouse', 'aim'], ['Click', 'swing'], ['Arrows', 'aim'], ['Space', 'swing']], touch: 'Tap the spot you want to hit, just as the ring closes.', engine, audio, onStart: begin });
+const ui = new UI({ slug: 'gully', title: 'GULLY <br>SIX', hindi: 'गली सिक्स', tag: '골목 하나, 테이프 볼 하나. 사정거리 안의 모든 창문이 타깃. 타이밍을 맞추고, 원하는 곳을 노리고, 아줌마가 나오면 모른 척.', keys: [['마우스', '조준'], ['클릭', '스윙'], ['방향키', '조준'], ['스페이스', '스윙']], touch: '링이 닫히는 순간, 노린 지점을 탭하세요.', engine, audio, onStart: begin });
 const hands = (nx, ny) => { if (!live() || AUTO) return; if (G.st === 'dead') { if (G.t > 0.4 && G.w < 3) G.wait = 0; return; } swing(aimAt(nx, ny)); };
 input.on('down', (p) => { kaim.on = false; hands(p.x, p.y); }).on('key', (k) => { if (k === 'Space') { const m = kaim.on || !input.mouse.seen ? kaim : input.mouse; hands(m.x, m.y); } if (/^(Arrow|Key[WASD]$)/.test(k)) kaim.on = true; });
 const F = new THREE.Vector3(), hist = [];
