@@ -105,6 +105,37 @@ const HQ = {
     if (g.animations.length) { mx = new THREE.AnimationMixer(c); mx.clipAction(g.animations[0]).play(); mx.update(0.4); }
     hero.glb = c; hero.bones = B; hero.mixer = mx; jersey.visible = false;
   });
+
+// ---- crowd: bake the adult figure into one static geometry for the balcony InstancedMesh
+gl.load('./assets/models/human.glb', (g) => {
+  const src = g.scene; src.updateMatrixWorld(true);
+  const pos = [], nrm = [], col = [], v = new THREE.Vector3(), n3 = new THREE.Vector3(), nm = new THREE.Matrix3();
+  src.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const gg = o.geometry, P = gg.attributes.position, N = gg.attributes.normal, C = gg.attributes.color;
+    if (!P || !N) return;
+    nm.getNormalMatrix(o.matrixWorld);
+    const idx = gg.index ? gg.index.array : null, n = idx ? idx.length : P.count;
+    for (let i = 0; i < n; i++) {
+      const k = idx ? idx[i] : i;
+      v.fromBufferAttribute(P, k).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z);
+      n3.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); nrm.push(n3.x, n3.y, n3.z);
+      if (C) col.push(C.getX(k), C.getY(k), C.getZ(k)); else col.push(1, 1, 1);
+    }
+  });
+  if (!pos.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, s2 = 1.75 / Math.max(bb.max.y - bb.min.y, 1e-3);
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+  geo.scale(s2, s2, s2);
+  city.crowd.mesh.geometry = geo;
+  const ic = city.crowd.mesh.instanceColor;
+  if (ic) { for (let i = 0; i < ic.array.length; i++) ic.array[i] = 1 - (1 - ic.array[i]) * 0.45; ic.needsUpdate = true; }
+});
 }
 const BR = 0.085, ballM = new THREE.Mesh(new Builder().ball(BR, '#dcef3c', 0, 0, 0, { n: 16 }).torus(BR * 0.93, BR * 0.24, '#e23b34', 0, 0, 0, { r: [0.5, 0.3, 0], n: 20, m: 6, }).geometry(), std({ vertexColors: true, roughness: 0.7, emissive: '#3c4208' }, { key: 'tape' })); ballM.castShadow = true; scene.add(ballM);
 // stumps stuck in a row of bricks
