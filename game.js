@@ -69,7 +69,7 @@ const lane = buildLane(scene, city), { wins, pots } = lane;
   });
 }
 
-const SMASH = { t: 0, d: 0.5, p: V3() };
+const SMASH = { t: 0, d: 0.5, p: V3(), k: 'wall' };
 const parts = new Particles(1100); scene.add(parts.mesh);
 const trail = new Ribbons(2, 26, { additive: true }); scene.add(trail.mesh);
 const Y = V3(0, 1, 0), a3 = V3(), b3 = V3(), c3 = V3(), m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), one = V3(1, 1, 1);
@@ -272,7 +272,7 @@ function wallSmash(p, v) {
   spark(a3.set(qx, qy, qz), 36, '#ffd9a0', 9, 0.62);
   say('crash'); engine.after(0.06, () => say('glass'));
   engine.shake(0.62); engine.flash('#ffdca6', 0.1); navigator.vibrate?.([24, 40, 90]);
-  G.smashes = (G.smashes || 0) + 1; SMASH.p.set(qx, qy, qz); SMASH.t = SMASH.d; G.cut = 1;
+  G.smashes = (G.smashes || 0) + 1; SMASH.p.set(qx, qy, qz); SMASH.k = 'wall'; SMASH.t = SMASH.d; G.cut = 1;
 }
 function six() { G.sixes++; award(6, '6', B.p, false); const [t, s] = pickC(SIX, G.sixes); call(t, { cls: 'gold', sub: s }); say('cheer', { v: 0.85, d: 1.6 }); if (G.sixes % 2) say('dholroll', { n: 7 }); engine.slowmo(0.42, 0.55); confetti(a3.set(0, 6, -14), 40, 9); wallSmash(B.p, B.v); }
 function onHit(e) {
@@ -286,7 +286,7 @@ function onHit(e) {
 }
 function landed() { dust(B.p.x, B.p.y + 0.1, B.p.z, 18, '#e8c8a0', 2.4); B.gone = true; ball.on = false; say('bounce', { v: 0.3 }); if (G.st === 'fly') rest(0.75); }
 function wicket(kind) {
-  G.streak = 0; G.fire = false; G.mood = 'out'; G.cheer = 0.25; rest(1.9); if (!live()) return; G.w++; G.balls.push(['W', 'w']); say(kind === 'bowled' ? 'stumps' : 'cheer', { v: 0.5 }); engine.after(0.15, () => say('aww')); engine.slowmo(0.25, 0.7); engine.shake(0.6); engine.flash('#ff3a2a', 0.16); navigator.vibrate?.([80, 40, 120]);
+  G.streak = 0; G.fire = false; G.mood = 'out'; G.cheer = 0.25; rest(1.9); if (!live()) return; G.w++; G.balls.push(['W', 'w']); say(kind === 'bowled' ? 'stumps' : 'cheer', { v: 0.5 }); engine.after(0.15, () => say('aww')); engine.slowmo(0.25, 0.7); engine.shake(0.6); engine.flash('#ff3a2a', 0.16); navigator.vibrate?.([80, 40, 120]); if (kind === 'bowled') { SMASH.p.set(0, 0.62, STZ + 0.06); SMASH.k = 'wicket'; SMASH.t = 0.5; G.cut = 1; }
   ui.pop(kind === 'bowled' ? 'CLEAN BOWLED!' : 'CAUGHT!', { cls: 'bad', sub: G.w >= 3 ? 'All out' : `${3 - G.w} wicket${G.w === 2 ? '' : 's'} left` }); if (G.w >= 3) engine.after(1.7, end);
 }
 function newTargets() { const pool = wins.filter((w) => seen(w) && w.z > -26 && w.z < -7 && w.up).map(winT), out = []; if (R() < 0.5) out.push(R() < 0.5 ? tankT() : dishT()); else if (R() < 0.6) { const p = pots.filter((q) => !q.broken); if (p.length) out.push(potT(R.pick(p))); } while (out.length < 2 && pool.length) { const w = pool.splice(Math.floor(R() * pool.length), 1)[0]; if (out.every((o) => o.p.distanceTo(w.p) > 5)) out.push(w); } G.targets = out.map((t) => ({ t, done: false })); }
@@ -394,7 +394,7 @@ function cameras(dt, rdt) {
   else if (G.shot === 'follow') { const e = G.fc.p, q = a3.set(clamp(e.x * 0.35, -1.5, 1.5), Math.max(e.y * 0.8 + 0.5, 2), Math.min(e.z + (por ? 11 : 9), 2)); b3.copy(w).lerp(e, G.st === 'dead' ? 1 : 0.5); if (e.y > 7) q.y = e.y + 1.3; kp = 3.6; kl = 8; }
   else { a3.set(por ? 0.42 : 0.72, por ? 2.75 : 2.35, por ? 5.3 : 4.3); b3.set(w.x * 0.35, clamp(w.y * 0.5 + 0.8, 1, 4), Math.min(w.z, -6)); }
   if (G.mode === 'title') { const t = engine.time; if (por) { a3.set(0.75 + Math.sin(t * 0.3) * 0.2, 1.75, 4.5); b3.set(-0.1, 0.35, -3); fov = 62; } else { a3.set(-2.35 + Math.sin(t * 0.27) * 0.16, 1.42 + Math.sin(t * 0.21) * 0.08, 3.1); b3.set(-1.05, 1.62, -8); fov = 46; } kp = kl = 3; }
-  if (SMASH.t > 0) { SMASH.t -= rdt; const q = SMASH.p, u = SMASH.t / SMASH.d, j = Math.sin(engine.time * 26) * 0.16 * u; a3.set(clamp(q.x * 0.26 + j, -1.8, 1.8), clamp(q.y + 2.3 + j * 0.5, 2.6, 7.4), Math.min(q.z + 10.2 - u * 1.4, 2.4)); b3.set(q.x * 0.9, q.y + 1.15, q.z); kp = 26; kl = 26; fov = 44 + u * 2; }
+  if (SMASH.t > 0) { SMASH.t -= rdt; const q = SMASH.p, u = SMASH.t / SMASH.d, j = Math.sin(engine.time * 26) * 0.16 * u; if (SMASH.k === 'wicket') { a3.set(q.x + 2.85 - u * 0.3, q.y + 0.62 + j * 0.4, q.z + 4.3); b3.set(q.x, q.y + 0.34, q.z); kp = 24; kl = 24; fov = 38; } else { a3.set(clamp(q.x * 0.26 + j, -1.8, 1.8), clamp(q.y + 2.3 + j * 0.5, 2.6, 7.4), Math.min(q.z + 10.2 - u * 1.4, 2.4)); b3.set(q.x * 0.9, q.y + 1.15, q.z); kp = 26; kl = 26; fov = 44 + u * 2; } }
   if (snap) { G.cut = 0; G.cam.copy(a3); G.look.copy(b3); engine.lens(fov); if (G.mode === 'play' && !G.fresh) { look.fade.value = Math.max(look.fade.value, 0.75); } } const k = 1 - Math.exp(-kp * rdt), l = 1 - Math.exp(-kl * rdt); G.cam.lerp(a3, k); G.look.lerp(b3, l); camera.position.copy(G.cam); camera.up.set(0, 1, 0); camera.lookAt(G.look); engine.lens(damp(camera.fov, fov, 5, rdt));
 }
 
