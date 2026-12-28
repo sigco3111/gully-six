@@ -225,3 +225,52 @@ html.hot .ui::after { opacity: 1; animation: edge 1.4s ease-in-out infinite; }
   .hud .streak { width: 96px; height: 7px; margin: 7px 0 3px; }
 }
 @media (prefers-reduced-motion: reduce) { html.hot .hud .rank, html.hot .ui::after { animation: none; } }
+
+/* ---------------------------------------------------------------- title pass */
+.title { overflow: hidden; }
+.title::before {
+  content: ''; position: absolute; left: -12%; right: -12%; bottom: -6%; height: 74%;
+  background:
+    linear-gradient(104deg, rgba(255, 210, 46, .1), transparent 42%),
+    repeating-linear-gradient(104deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 26px);
+  transform: skewY(-4deg); transform-origin: left bottom; pointer-events: none;
+  mask-image: linear-gradient(to top, #000 12%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, #000 12%, transparent 92%);
+}
+.title > * { position: relative; }
+.by { display: flex; align-items: center; gap: 9px; }
+.by::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--a);
+  box-shadow: 0 0 12px var(--a), 0 0 26px rgba(255, 190, 40, .7);
+}
+.hi { opacity: .95; }
+[data-game='gully'] h1 {
+  position: relative; line-height: .82;
+  animation: titleIn .85s cubic-bezier(.16, .9, .2, 1) both;
+}
+@keyframes titleIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+.tag { position: relative; padding-left: 16px; max-width: 34ch; }
+.tag::before {
+  content: ''; position: absolute; left: 0; top: .18em; bottom: .18em; width: 3px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--a), var(--b));
+  box-shadow: 0 0 14px rgba(255, 170, 60, .55);
+}
+.go { gap: 16px; }
+.cta {
+  font-size: 27px; padding: 17px 46px 15px; border-radius: 16px; letter-spacing: .01em;
+  background: linear-gradient(178deg, #ffe98a 6%, var(--a) 46%, #ffab3c 100%);
+  box-shadow: 0 6px 0 #a8341c, 0 16px 40px rgba(255, 120, 40, .38), 0 0 0 3px rgba(255, 255, 255, .12) inset;
+  animation: ctaGlow 2.6s ease-in-out infinite;
+}
+@keyframes ctaGlow { 50% { box-shadow: 0 6px 0 #a8341c, 0 18px 54px rgba(255, 140, 40, .6), 0 0 0 3px rgba(255, 255, 255, .16) inset; } }
+.keys li {
+  padding: 6px 13px 6px 7px; border-radius: 999px; background: rgba(10, 5, 20, .42);
+  border: 1px solid rgba(255, 255, 255, .1); font-size: 14px;
+}
+kbd { background: rgba(255, 255, 255, .14); border-radius: 7px; font-size: 13px; padding: 5px 8px 4px; }
+.keys { gap: 8px 10px; margin-top: 16px; }
+@media (max-width: 560px) {
+  .cta { font-size: 22px; padding: 14px 34px 12px; }
+  .tag { padding-left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .cta, [data-game='gully'] h1 { animation: none; } }
