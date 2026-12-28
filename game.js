@@ -80,6 +80,7 @@ const hero = new Kid({ shirt: '#1d57d8', shorts: '#12275c', skin: '#a8693f', cap
 const squad = [new Kid({ shirt: '#ffb921', shorts: '#2b3d7a', skin: '#b87a4c', s: 0.9 }), new Kid({ shirt: '#1ea58c', shorts: '#3a2a22', skin: '#94592f', cap: '#e23b34', s: 0.94 }), new Kid({ shirt: '#8a4be0', shorts: '#1f1f28', skin: '#a5683f', s: 0.86 })], SPOT = [[-1.9, -10.6], [1.85, -18.6], [-1.6, -27.5]];
 const aunty = new Kid({ shirt: '#e0246a', shorts: '#e0246a', skin: '#b0724c', s: 1.02 }), sitters = [new Kid({ shirt: '#f4ead6', shorts: '#e8dcc4', skin: '#8d5533', s: 1 }), new Kid({ shirt: '#2fb3a4', shorts: '#3c3c4a', skin: '#a8693f', cap: '#ffb921', s: 0.8 })];
 const SIT = [0, 0.52, 0, 0, -0.08, 0, 0, 0.05, -0.2, 0.62, -0.34, 0.2, 0.62, -0.34, -0.13, 0, -0.42, 0.13, 0, -0.42, 0]; sitters.forEach((k, i) => { k.pos.set(-2.75, 0, -13 - i * 0.75); k.yaw = -1.5; });
+
 // the hero's shirt says whose game this is
 const jersey = new THREE.Mesh(new THREE.CylinderGeometry(0.216, 0.186, 0.4, 14, 1, true, -0.95, 1.9), std({ map: jerseyTex('PARIKSHIT', '25'), transparent: true, side: THREE.DoubleSide, roughness: 0.7 }, { key: 'poster' })); jersey.matrixAutoUpdate = false; jersey.frustumCulled = false; scene.add(jersey); const jOff = new THREE.Matrix4().compose(V3(0, 0.31, 0.004), new THREE.Quaternion(), V3(1.08, 1, 0.84));
 const prop = std({ vertexColors: true, roughness: 0.62 }, { glow: true, key: 'prop' });
@@ -104,6 +105,42 @@ const HQ = {
     let mx = null;
     if (g.animations.length) { mx = new THREE.AnimationMixer(c); mx.clipAction(g.animations[0]).play(); mx.update(0.4); }
     hero.glb = c; hero.bones = B; hero.mixer = mx; jersey.visible = false;
+  });
+
+  // spectators (two sitters on the step, the aunty in the window) use the adult pack figure too;
+  // the pack has no sit clip, so the seated pair gets the idle pose and a hand-set leg bend.
+  const SPECT = [];
+  gl.load('./assets/models/human.glb', (g) => {
+    const src = g.scene, bb0 = new THREE.Box3().setFromObject(src), hh = Math.max(bb0.max.y - bb0.min.y, 1e-3);
+    const mk = (k, sit) => {
+      const c = cloneSkeleton(src), s2 = (k.s || 1) * 1.72 / hh;
+      c.scale.setScalar(s2);
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone();
+        if (/vest|t-shirt|shirt/i.test(o.name)) o.material.color.copy(k.cA);
+        else if (/short/i.test(o.name)) o.material.color.copy(k.cB);
+      });
+      const B = {}; c.traverse((o) => { if (o.isBone) B[o.name] = o; });
+      let mx = null;
+      if (g.animations.length) { mx = new THREE.AnimationMixer(c); mx.clipAction(g.animations[0]).play(); mx.update(0.45); }
+      if (sit) {
+        if (mx) mx.timeScale = 0;                       // frozen idle frame: natural arms, still legs
+        for (const n of ['LeftUpLeg', 'RightUpLeg']) if (B[n]) B[n].rotation.x = -Math.PI / 2;
+        for (const n of ['LeftLeg', 'RightLeg']) if (B[n]) B[n].rotation.x = Math.PI / 2;
+        for (const n of ['LeftFoot', 'RightFoot']) if (B[n]) B[n].rotation.x = 0.06;
+      }
+      c.position.set(k.pos.x, 0, k.pos.z); c.rotation.y = k.yaw;
+      c.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(c), y0 = -bb.min.y;
+      c.position.y = y0;
+      scene.add(c);
+      k.glb = c; k.bones = B; k.mixer = mx; k.y0 = y0; k.ch = 0;
+      SPECT.push(k);
+    };
+    sitters.forEach((k) => mk(k, true));
+    mk(aunty, false);
+    aunty.glb.visible = false;
   });
 
 // ---- crowd: bake the adult figure into one static geometry for the balcony InstancedMesh
@@ -318,8 +355,8 @@ function chase(k, dt) {
   if (!p) p = G.mood === 'out' ? HANDS_UP : G.st === 'dead' && B.done && G.cheer > 0.1 ? HEAD_IN_HANDS : G.st === 'fly' ? [...IDLE].map((v, i) => (i === 7 ? clamp((b.y - 1.4) / Math.max(near, 2), -0.1, 0.9) : v)) : READY; k.ease(p, 10, dt); if (G.mood === 'out') { k.pos.y = Math.abs(Math.sin(engine.time * 9 + k.s * 40)) * 0.32; } else k.pos.y = 0;
 }
 function fielders(dt) {
-  squad.forEach((k, i) => { chase(k, dt); if (G.st !== 'fly' && G.st !== 'dead') k.pose[1] += Math.sin(engine.time * 3 + i * 2) * 0.006; k.draw(crew); }); sitters.forEach((k, i) => { const p = G.cheer > 0.3 ? SIT.map((v, j) => (j === 9 || j === 12 ? 1.5 : v)) : SIT; k.ease(p, 9, dt); k.pose[6] = Math.sin(engine.time * 0.7 + i * 2) * 0.4 + 0.5; k.draw(crew); });
-  if (aunty.on) { aunty.t += dt; const u = smooth(0, 0.22, aunty.t); if (u > 0) { const w = Math.sin(engine.time * 13); aunty.pose = [0, 0.77, 0.1 - 0.3 * u, 0.1 * w, -0.5 * u, 0, 0.1 * w, -0.2, -0.3, 0.98, -0.42, 0.26, 1.5 + w * 0.12, -0.55 - w * 0.1, -0.1, 0, 0.3, 0.1, 0, 0.3, 0]; aunty.pos.y += 0; aunty.draw(crew); } }
+  squad.forEach((k, i) => { chase(k, dt); if (G.st !== 'fly' && G.st !== 'dead') k.pose[1] += Math.sin(engine.time * 3 + i * 2) * 0.006; k.draw(crew); }); sitters.forEach((k, i) => { const p = G.cheer > 0.3 ? SIT.map((v, j) => (j === 9 || j === 12 ? 1.5 : v)) : SIT; k.ease(p, 9, dt); k.pose[6] = Math.sin(engine.time * 0.7 + i * 2) * 0.4 + 0.5; k.draw(crew); if (k.glb && k.bones) { k.ch = damp(k.ch, G.cheer > 0.3 ? 1 : 0, 7, dt); const up = -0.15 - k.ch * 2.15 + Math.sin(engine.time * 9 + i) * 0.12 * k.ch; if (k.bones.LeftArm) k.bones.LeftArm.rotation.x = up; if (k.bones.RightArm) k.bones.RightArm.rotation.x = up; if (k.bones.LeftArm) k.bones.LeftArm.rotation.z = 0.1 + k.ch * 0.35; if (k.bones.RightArm) k.bones.RightArm.rotation.z = -0.1 - k.ch * 0.35; if (k.bones.Head) k.bones.Head.rotation.y = Math.sin(engine.time * 0.5 + i * 2) * 0.35; } });
+  if (aunty.on) { aunty.t += dt; const u = smooth(0, 0.22, aunty.t); if (aunty.glb) { aunty.glb.visible = u > 0; aunty.glb.position.set(aunty.pos.x, aunty.pos.y + aunty.y0, aunty.pos.z); aunty.glb.rotation.y = aunty.yaw; aunty.mixer?.update(dt * u); } if (u > 0) { const w = Math.sin(engine.time * 13); aunty.pose = [0, 0.77, 0.1 - 0.3 * u, 0.1 * w, -0.5 * u, 0, 0.1 * w, -0.2, -0.3, 0.98, -0.42, 0.26, 1.5 + w * 0.12, -0.55 - w * 0.1, -0.1, 0, 0.3, 0.1, 0, 0.3, 0]; aunty.pos.y += 0; aunty.draw(crew); } }
 }
 
 /* --------------------------------------------------------------- the rally */
